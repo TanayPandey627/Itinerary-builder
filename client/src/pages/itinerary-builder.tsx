@@ -7,6 +7,7 @@ import FlightHotelForms from "@/components/FlightHotelForms";
 import PaymentInclusionsForm from "@/components/PaymentInclusionsForm";
 import type { DayActivity, Flight, Hotel, PaymentInstallment, InclusionItem, Itinerary } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { generateItineraryPDF } from "@/lib/pdfGenerator";
 
 export default function ItineraryBuilder() {
   const { toast } = useToast();
@@ -234,12 +235,21 @@ export default function ItineraryBuilder() {
     }
   };
 
-  const handleGeneratePDF = () => {
-    console.log("Generating PDF with data:", itinerary);
-    toast({
-      title: "PDF Generation Started",
-      description: "Your itinerary PDF is being generated...",
-    });
+  const handleGeneratePDF = async () => {
+    try {
+      await generateItineraryPDF(itinerary);
+      toast({
+        title: "PDF Generated Successfully",
+        description: "Your itinerary PDF has been downloaded.",
+      });
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      toast({
+        title: "PDF Generation Failed",
+        description: "There was an error generating your PDF. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
