@@ -30,9 +30,10 @@ export async function generateItineraryPDF(itinerary: Itinerary) {
   
   // Add purple gradient overlay effect
   pdf.setFillColor(138, 100, 210); // Purple
-  pdf.setGState(new pdf.GState({ opacity: 0.3 }));
+  pdf.saveGraphicsState();
+  pdf.setGState({ opacity: 0.3 } as any);
   pdf.rect(pageWidth * 0.6, 0, pageWidth * 0.4, 60, 'F');
-  pdf.setGState(new pdf.GState({ opacity: 1 }));
+  pdf.restoreGraphicsState();
 
   // Add "vigovia" logo/brand
   pdf.setFontSize(24);
@@ -55,14 +56,6 @@ export async function generateItineraryPDF(itinerary: Itinerary) {
   pdf.setFontSize(10);
   pdf.setFont('helvetica', 'normal');
   pdf.text(`${itinerary.totalDays} Days ${itinerary.totalNights} Nights`, margin, 42);
-
-  // Add icon-like indicators (using text symbols)
-  const icons = ['✈', '🏨', '🎯', '👥'];
-  let iconX = margin;
-  icons.forEach(icon => {
-    pdf.text(icon, iconX, 50);
-    iconX += 10;
-  });
 
   yPos = 70;
 
