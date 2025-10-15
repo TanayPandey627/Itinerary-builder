@@ -25,15 +25,15 @@ export async function generateItineraryPDF(itinerary: Itinerary) {
   };
 
   // Add gradient header background (simulated with colored rectangle)
-  pdf.setFillColor(66, 135, 245); // Blue gradient start
-  pdf.rect(0, 0, pageWidth, 60, 'F');
+  // Create a blue-to-purple gradient effect using multiple rectangles
+  pdf.setFillColor(66, 135, 245); // Blue
+  pdf.rect(0, 0, pageWidth * 0.5, 60, 'F');
   
-  // Add purple gradient overlay effect
+  pdf.setFillColor(100, 120, 220); // Blue-purple mix
+  pdf.rect(pageWidth * 0.5, 0, pageWidth * 0.25, 60, 'F');
+  
   pdf.setFillColor(138, 100, 210); // Purple
-  pdf.saveGraphicsState();
-  pdf.setGState({ opacity: 0.3 } as any);
-  pdf.rect(pageWidth * 0.6, 0, pageWidth * 0.4, 60, 'F');
-  pdf.restoreGraphicsState();
+  pdf.rect(pageWidth * 0.75, 0, pageWidth * 0.25, 60, 'F');
 
   // Add "vigovia" logo/brand
   pdf.setFontSize(24);
