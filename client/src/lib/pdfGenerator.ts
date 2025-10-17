@@ -1,22 +1,22 @@
-import jsPDF from 'jspdf';
-import type { Itinerary } from '@shared/schema';
+import jsPDF from "jspdf";
+import type { Itinerary } from "@shared/schema";
 
 export async function generateItineraryPDF(itinerary: Itinerary) {
   const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
   });
 
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 15;
-  const contentWidth = pageWidth - (2 * margin);
+  const contentWidth = pageWidth - 2 * margin;
   let yPos = margin;
 
   // Helper function to check if we need a new page
   const checkNewPage = (neededSpace: number) => {
-    if (yPos + neededSpace > pageHeight - margin) {
+    if (yPos + neededSpace > pdf.internal.pageSize.getHeight() - margin) {
       pdf.addPage();
       yPos = margin;
       return true;
@@ -24,320 +24,483 @@ export async function generateItineraryPDF(itinerary: Itinerary) {
     return false;
   };
 
-  // Add gradient header background (simulated with colored rectangle)
-  // Create a blue-to-purple gradient effect using multiple rectangles
-  pdf.setFillColor(66, 135, 245); // Blue
-  pdf.rect(0, 0, pageWidth * 0.5, 60, 'F');
-  
-  pdf.setFillColor(100, 120, 220); // Blue-purple mix
-  pdf.rect(pageWidth * 0.5, 0, pageWidth * 0.25, 60, 'F');
-  
-  pdf.setFillColor(138, 100, 210); // Purple
-  pdf.rect(pageWidth * 0.75, 0, pageWidth * 0.25, 60, 'F');
+  // Reserve white space at the top for logo
+  const logoHeight = 25; // height of white space
+  pdf.setFillColor(255, 255, 255);
+  pdf.rect(0, 0, pageWidth, logoHeight, "F");
 
-  // Add "vigovia" logo/brand
-  pdf.setFontSize(24);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(255, 255, 255);
-  pdf.text('vigovia', pageWidth - margin, 20, { align: 'right' });
-  
-  pdf.setFontSize(8);
-  pdf.setFont('helvetica', 'normal');
-  pdf.text('PLAN.PACK.GO!', pageWidth - margin, 26, { align: 'right' });
+  // Center logo image (optional if you have logo file)
+  try {
+    const logoImg = await fetch("/public/logo.png")
+      .then((res) => res.blob())
+      .then((blob) => URL.createObjectURL(blob));
+    pdf.addImage(logoImg, "PNG", (pageWidth - 40) / 2, 5, 40, 15); // centered
+  } catch (err) {
+    // Fallback text if logo not loaded
+    pdf.setFontSize(22);
+    pdf.setFont("Poppins", "bold");
+    pdf.setTextColor(45, 45, 80);
+    pdf.text("vigovia", pageWidth / 2, 18, { align: "center" });
+    pdf.setFontSize(8);
+    pdf.text("PLAN.PACK.GO!", pageWidth / 2, 23, { align: "center" });
+  }
 
-  // Trip title and info in header
-  pdf.setFontSize(18);
-  pdf.setFont('helvetica', 'bold');
-  pdf.text(`Hi, ${itinerary.clientName}!`, margin, 25);
-  
-  pdf.setFontSize(16);
-  pdf.text(itinerary.tripTitle, margin, 35);
-  
-  pdf.setFontSize(10);
-  pdf.setFont('helvetica', 'normal');
-  pdf.text(`${itinerary.totalDays} Days ${itinerary.totalNights} Nights`, margin, 42);
+// Rounded header card with smooth gradient
+const cardX = 15;
+const cardY = logoHeight; // below logo
+const cardWidth = pageWidth - 2 * cardX;
+const cardHeight = 50;
+const borderRadius = 15;
 
-  yPos = 70;
+// Create gradient by drawing thin rectangles
+const steps = 100;
+for (let i = 0; i <= steps; i++) {
+  const ratio = i / steps;
+  const r = 75 + ratio * (147 - 75); // #4BA1EB → #936FE0
+  const g = 161 + ratio * (111 - 161);
+  const b = 235 + ratio * (224 - 235);
+  pdf.setFillColor(Math.round(r), Math.round(g), Math.round(b));
+ pdf.rect(cardX, cardY + (i * cardHeight) / steps, cardWidth, cardHeight / steps, "F");
+}
 
-  // Departure and destination info
-  pdf.setTextColor(0, 0, 0);
-  pdf.setFontSize(9);
-  pdf.setFont('helvetica', 'bold');
-  
-  const infoBoxY = yPos;
-  const infoBoxHeight = 20;
-  
-  pdf.setFillColor(245, 245, 250);
-  pdf.rect(margin, infoBoxY, contentWidth, infoBoxHeight, 'F');
-  
-  pdf.text('Departure From:', margin + 5, infoBoxY + 7);
-  pdf.text('Departure:', margin + 5, infoBoxY + 14);
-  
-  pdf.text('Arrival:', pageWidth / 2, infoBoxY + 7);
-  pdf.text('Destination:', pageWidth / 2, infoBoxY + 14);
-  
-  pdf.text('No. Of Travellers:', pageWidth - margin - 40, infoBoxY + 7);
-  
-  pdf.setFont('helvetica', 'normal');
-  pdf.text(itinerary.departureFrom, margin + 35, infoBoxY + 7);
-  pdf.text(itinerary.departureDate, margin + 35, infoBoxY + 14);
-  pdf.text(itinerary.arrivalDate, pageWidth / 2 + 20, infoBoxY + 7);
-  pdf.text(itinerary.destination, pageWidth / 2 + 20, infoBoxY + 14);
-  pdf.text(itinerary.numberOfTravelers.toString(), pageWidth - margin - 10, infoBoxY + 7);
-  
-  yPos += infoBoxHeight + 10;
+// // Optional: rounded border (light gray)
+// pdf.setDrawColor(200, 200, 200);
+// pdf.setLineWidth(0.5);
+// pdf.roundedRect(cardX, cardY, cardWidth, cardHeight, borderRadius, borderRadius, "S");
 
-  // Day-by-day itinerary
-  itinerary.days.forEach((day, index) => {
-    checkNewPage(80);
-    
-    // Day header with vertical line
-    pdf.setDrawColor(66, 135, 245);
-    pdf.setLineWidth(3);
-    pdf.line(margin + 15, yPos, margin + 15, yPos + 60);
-    
-    // Day number badge
-    pdf.setFillColor(45, 45, 80);
-    pdf.rect(margin, yPos, 25, 50, 'F');
-    
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(12);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text(`Day ${index + 1}`, margin + 12.5, yPos + 25, { align: 'center' });
-    
-    // Day title and date
-    pdf.setTextColor(0, 0, 0);
-    pdf.setFontSize(11);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text(day.title, margin + 30, yPos + 8);
-    
-    pdf.setFontSize(9);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(day.date, margin + 30, yPos + 15);
-    
-    // Activities with timeline markers
-    let activityY = yPos + 22;
-    const activities = [
-      { label: 'Morning', text: day.morning },
-      { label: 'Afternoon', text: day.afternoon },
-      { label: 'Evening', text: day.evening },
-    ];
-    
-    activities.forEach(activity => {
-      if (activity.text) {
-        // Timeline dot
-        pdf.setFillColor(66, 135, 245);
-        pdf.circle(margin + 15, activityY, 2, 'F');
-        
-        pdf.setFontSize(8);
-        pdf.setFont('helvetica', 'bold');
-        pdf.text(activity.label, margin + 22, activityY);
-        
-        pdf.setFont('helvetica', 'normal');
-        const lines = pdf.splitTextToSize(activity.text, contentWidth - 35);
-        pdf.text(lines, margin + 30, activityY + 5);
-        activityY += (lines.length * 4) + 6;
-      }
-    });
-    
-    yPos = activityY + 15;
+// Text inside card
+const centerX = cardX + cardWidth / 2;
+const centerY = cardY + cardHeight / 2;
+
+pdf.setFontSize(26);
+pdf.setFont("Poppins", "normal");
+pdf.setTextColor(255, 255, 255);
+pdf.text(`Hi, ${itinerary.clientName}!`, centerX, centerY - 10, { align: "center" });
+
+pdf.setFontSize(36);
+pdf.text(itinerary.tripTitle, centerX, centerY + 5, { align: "center" });
+
+pdf.setFontSize(20);
+pdf.setFont("Poppins", "normal");
+pdf.text(
+  `${itinerary.totalDays} Days ${itinerary.totalNights} Nights`,
+  centerX,
+  centerY + 18,
+  { align: "center" }
+);
+
+// Move yPos below the card for next sections
+yPos = cardY + cardHeight + 10;
+
+
+// Info Box with Gradient Rounded Border
+const infoBoxX = margin;
+const infoBoxY = yPos;
+const infoBoxWidth = contentWidth;
+const infoBoxHeight = 25;
+const infoborderRadius = 8;
+
+// Create gradient border manually
+const step = 60;
+for (let i = 0; i <= step; i++) {
+  const ratio = i / step;
+  const r = 75 + ratio * (147 - 75); 
+  const g = 161 + ratio * (111 - 161);
+  const b = 235 + ratio * (224 - 235);
+  pdf.setDrawColor(Math.round(r), Math.round(g), Math.round(b));
+  pdf.setLineWidth(0.1);
+  pdf.roundedRect(
+    infoBoxX - 0.5 + (i * 0.02),
+    infoBoxY - 0.5 + (i * 0.02),
+    infoBoxWidth + 1 - (i * 0.04),
+    infoBoxHeight + 1 - (i * 0.04),
+    infoborderRadius,
+    infoborderRadius,
+    "S"
+  );
+}
+
+// Labels
+pdf.setFont("Poppins", "bold");
+pdf.setFontSize(9);
+pdf.setTextColor(0, 0, 0);
+
+const labelY = infoBoxY + 8;
+const dataY = infoBoxY + 17;
+
+// 5 columns (for: Departure From, Departure, Arrival, Destination, Travellers)
+const sectionWidth = infoBoxWidth / 5;
+
+// Labels
+pdf.text("Departure From:", infoBoxX + 5, labelY);
+pdf.text("Departure:", infoBoxX + sectionWidth + 5, labelY);
+pdf.text("Arrival:", infoBoxX + sectionWidth * 2 + 5, labelY);
+pdf.text("Destination:", infoBoxX + sectionWidth * 3 + 5, labelY);
+pdf.text("No. Of Travellers:", infoBoxX + sectionWidth * 4 + 5, labelY);
+
+// Dynamic Data
+pdf.setFont("Poppins", "normal");
+pdf.text(itinerary.departureFrom, infoBoxX + 5, dataY);
+pdf.text(itinerary.departureDate, infoBoxX + sectionWidth + 5, dataY);
+pdf.text(itinerary.arrivalDate, infoBoxX + sectionWidth * 2 + 5, dataY);
+pdf.text(itinerary.destination, infoBoxX + sectionWidth * 3 + 5, dataY);
+pdf.text(itinerary.numberOfTravelers.toString(), infoBoxX + sectionWidth * 4 + 5, dataY);
+
+yPos += infoBoxHeight + 10;
+
+
+// Preload 5–10 image URLs (store locally or use your hosted paths)
+const stockImages = [
+  "/public/scene 1.jpg",
+  "/public/scene 2.jpg",
+  "/public/scene 3.jpg",
+  "/public/scene 4.jpg",
+];
+
+// Day-by-day itinerary
+for (let index = 0; index < itinerary.days.length; index++) {
+  const day = itinerary.days[index];
+
+  const dayBoxHeight = 10; // height of the day text block
+  const imgSize = 30;      // size of the circular image
+  const verticalPadding = 10; // padding inside the day block
+
+  // Calculate estimated space needed for page break
+  // Approximate: dayBoxHeight + imgSize + activities (~60)
+  let estimatedSpace = dayBoxHeight + imgSize;
+  checkNewPage(estimatedSpace);
+
+  // Coordinates for the day block
+  const dayBoxX = margin;
+  const dayBoxY = yPos;
+
+  // -------------------- DAY TEXT --------------------
+  pdf.setFont("Poppins", "bold");
+  pdf.setFontSize(20);
+  pdf.setTextColor(45, 45, 80);
+  pdf.text(`DAY ${index + 1}`, dayBoxX + 20, dayBoxY + 35, {
+    angle: 90, // vertical text
+    align: "center",
   });
 
-  // Flight Summary Section
-  if (itinerary.flights.length > 0 && itinerary.flights[0].airline) {
-    checkNewPage(50);
-    
-    pdf.setFontSize(14);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(45, 45, 80);
-    pdf.text('Flight Summary', margin, yPos);
-    yPos += 10;
-    
-    itinerary.flights.forEach(flight => {
-      if (flight.airline) {
-        checkNewPage(15);
-        
-        pdf.setFillColor(250, 250, 252);
-        pdf.rect(margin, yPos, contentWidth, 12, 'F');
-        
-        pdf.setFontSize(9);
-        pdf.setFont('helvetica', 'bold');
-        pdf.text(flight.date, margin + 3, yPos + 6);
-        
-        pdf.setFont('helvetica', 'normal');
-        pdf.text(`${flight.airline} From ${flight.from} To ${flight.to}`, margin + 30, yPos + 6);
-        
-        yPos += 15;
-      }
-    });
+  // -------------------- CIRCULAR IMAGE --------------------
+  const imgX = dayBoxX + 20;
+  const imgY = dayBoxY + verticalPadding;
+
+  try {
+    const imgBlob = await fetch(
+      stockImages[Math.floor(Math.random() * stockImages.length)]
+    )
+      .then((res) => res.blob())
+      .then((blob) => URL.createObjectURL(blob));
+
+    pdf.addImage(imgBlob, "JPEG", imgX, imgY, imgSize, imgSize, "", "FAST");
+  } catch (e) {
+    // fallback outline if image fails
+    pdf.setDrawColor(200, 200, 200);
+    pdf.circle(imgX + imgSize / 2, imgY + imgSize / 2, imgSize / 2, "S");
   }
 
-  // Hotel Bookings Section
-  if (itinerary.hotels.length > 0 && itinerary.hotels[0].hotelName) {
-    checkNewPage(50);
-    
-    pdf.setFontSize(14);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(45, 45, 80);
-    pdf.text('Hotel Bookings', margin, yPos);
-    yPos += 10;
-    
-    // Table header
-    pdf.setFillColor(45, 45, 80);
-    pdf.rect(margin, yPos, contentWidth, 10, 'F');
-    
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(8);
-    pdf.setFont('helvetica', 'bold');
-    const colWidths = [30, 35, 35, 20, 60];
-    pdf.text('City', margin + 2, yPos + 6);
-    pdf.text('Check In', margin + colWidths[0] + 2, yPos + 6);
-    pdf.text('Check Out', margin + colWidths[0] + colWidths[1] + 2, yPos + 6);
-    pdf.text('Nights', margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, yPos + 6);
-    pdf.text('Hotel Name', margin + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] + 2, yPos + 6);
-    
-    yPos += 10;
-    
-    itinerary.hotels.forEach((hotel, idx) => {
-      if (hotel.hotelName) {
-        checkNewPage(12);
-        
-        pdf.setTextColor(0, 0, 0);
-        pdf.setFont('helvetica', 'normal');
-        
-        if (idx % 2 === 1) {
-          pdf.setFillColor(248, 248, 252);
-          pdf.rect(margin, yPos, contentWidth, 10, 'F');
-        }
-        
-        pdf.text(hotel.city, margin + 2, yPos + 6);
-        pdf.text(hotel.checkIn, margin + colWidths[0] + 2, yPos + 6);
-        pdf.text(hotel.checkOut, margin + colWidths[0] + colWidths[1] + 2, yPos + 6);
-        pdf.text(hotel.nights.toString(), margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, yPos + 6);
-        const hotelNameLines = pdf.splitTextToSize(hotel.hotelName, colWidths[4] - 4);
-        pdf.text(hotelNameLines, margin + colWidths[0] + colWidths[1] + colWidths[2] + colWidths[3] + 2, yPos + 6);
-        
-        yPos += 10;
-      }
-    });
-  }
+  // Draw circular border
+  pdf.setDrawColor(255, 255, 255);
+  pdf.setLineWidth(1);
+  pdf.circle(imgX + imgSize / 2, imgY + imgSize / 2, imgSize / 2, "S");
 
-  // Inclusion Summary
-  if (itinerary.inclusions.length > 0 && itinerary.inclusions[0].category) {
-    checkNewPage(50);
-    
-    pdf.setFontSize(14);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(45, 45, 80);
-    pdf.text('Inclusion Summary', margin, yPos);
-    yPos += 10;
-    
-    // Table header
-    pdf.setFillColor(45, 45, 80);
-    pdf.rect(margin, yPos, contentWidth, 10, 'F');
-    
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(8);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Category', margin + 2, yPos + 6);
-    pdf.text('Count', margin + 40, yPos + 6);
-    pdf.text('Details', margin + 60, yPos + 6);
-    pdf.text('Status', margin + 140, yPos + 6);
-    
-    yPos += 10;
-    
-    itinerary.inclusions.forEach((inc, idx) => {
-      if (inc.category) {
-        checkNewPage(10);
-        
-        pdf.setTextColor(0, 0, 0);
-        pdf.setFont('helvetica', 'normal');
-        
-        if (idx % 2 === 1) {
-          pdf.setFillColor(248, 248, 252);
-          pdf.rect(margin, yPos, contentWidth, 10, 'F');
-        }
-        
-        pdf.text(inc.category, margin + 2, yPos + 6);
-        pdf.text(inc.count.toString(), margin + 40, yPos + 6);
-        pdf.text(inc.details, margin + 60, yPos + 6);
-        pdf.text(inc.status, margin + 140, yPos + 6);
-        
-        yPos += 10;
-      }
-    });
-  }
+  // -------------------- TIMELINE --------------------
+  const lineX = imgX + imgSize + 8; // small gap from image
+  const lineTop = imgY - 8;
+  pdf.setDrawColor(0, 0, 0);
+  pdf.setLineWidth(0.5);
+  // pdf.line(lineX, lineTop, lineX, lineTop + dayBoxHeight);
+  // pdf.line(lineX, lineTop, lineX, activityY + 5); 
 
-  // Payment Plan
-  if (itinerary.totalAmount > 0) {
-    checkNewPage(50);
-    
-    pdf.setFontSize(14);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(45, 45, 80);
-    pdf.text('Payment Plan', margin, yPos);
-    yPos += 10;
-    
-    pdf.setFontSize(10);
-    pdf.text(`Total Amount: ₹${itinerary.totalAmount.toLocaleString()} ${itinerary.tcsCollected ? '(TCS Collected)' : '(Inclusive Of GST)'}`, margin, yPos);
-    yPos += 10;
-    
-    // Installments table
-    pdf.setFillColor(45, 45, 80);
-    pdf.rect(margin, yPos, contentWidth, 10, 'F');
-    
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFontSize(8);
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('Installment', margin + 2, yPos + 6);
-    pdf.text('Amount', margin + 70, yPos + 6);
-    pdf.text('Due Date', margin + 120, yPos + 6);
-    
-    yPos += 10;
-    
-    itinerary.paymentInstallments.forEach((inst, idx) => {
-      if (inst.name) {
-        checkNewPage(10);
-        
-        pdf.setTextColor(0, 0, 0);
-        pdf.setFont('helvetica', 'normal');
-        
-        if (idx % 2 === 1) {
-          pdf.setFillColor(248, 248, 252);
-          pdf.rect(margin, yPos, contentWidth, 10, 'F');
-        }
-        
-        pdf.text(inst.name, margin + 2, yPos + 6);
-        pdf.text(`₹${inst.amount.toLocaleString()}`, margin + 70, yPos + 6);
-        pdf.text(inst.dueDate, margin + 120, yPos + 6);
-        
-        yPos += 10;
-      }
-    });
-  }
 
-  // Footer with company info
+  // -------------------- ACTIVITIES --------------------
+  const activities = [
+    { label: "Morning", text: day.morning },
+    { label: "Afternoon", text: day.afternoon },
+    { label: "Evening", text: day.evening },
+  ];
+
+  let activityY = lineTop + 10;
+
+  activities.forEach((activity) => {
+    if (activity.text) {
+      // Timeline dot
+      pdf.setFillColor(0,0,0);
+      pdf.circle(lineX, activityY, 1, "F");
+
+      // Label
+      pdf.setFont("Poppins", "bold");
+      pdf.setFontSize(9);
+      pdf.setTextColor(0, 0, 0);
+      pdf.text(activity.label, lineX + 10, activityY + 2);
+
+      // Activity text
+      pdf.setFont("Poppins", "normal");
+      pdf.setFontSize(8);
+      const lines = pdf.splitTextToSize(
+        activity.text,
+        contentWidth - (lineX + 15)
+      );
+      pdf.text(lines, lineX + 10, activityY + 7);
+
+      activityY += lines.length * 4 + 10;
+    }
+    // After finishing the activity loop
+pdf.setDrawColor(173, 216, 230);
+pdf.setLineWidth(0.1);
+pdf.line(lineX, lineTop, lineX, activityY);
+
+  });
+
+  // -------------------- UPDATE Y POSITION --------------------
+  // yPos now points to the end of this day block for the next iteration
+  yPos = Math.max(activityY + 15, dayBoxY + dayBoxHeight + imgSize + verticalPadding);
+}
+
+
+
+ // ========== FLIGHT SUMMARY ==========
+if (itinerary.flights?.length && itinerary.flights[0].airline) {
+  checkNewPage(50);
+
+  pdf.setFontSize(14);
+  pdf.setFont("Poppins", "bold");
+  pdf.setTextColor(75, 0, 130);
+  pdf.text("Flight Summary", margin, yPos);
+  yPos += 10;
+
+  const tableX = margin;
+  const rowHeight = 10;
+  const tableWidth = contentWidth;
+
+  // ----- HEADER -----
+  pdf.setFillColor(179, 157, 219); // lavender purple
+  pdf.setDrawColor(0, 0, 0);
+  pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+  pdf.setFont("Poppins", "bold");
+  pdf.setFontSize(9);
+  pdf.setTextColor(255, 255, 255);
+  pdf.text("Date", tableX + 5, yPos + 7);
+  pdf.text("Details", tableX + 45, yPos + 7);
+  yPos += rowHeight;
+
+  // ----- ROWS -----
+  pdf.setFont("Poppins", "normal");
   pdf.setFontSize(8);
-  pdf.setFont('helvetica', 'normal');
-  pdf.setTextColor(100, 100, 100);
-  
-  const footerY = pageHeight - 20;
-  pdf.text('Vigovia Tech Pvt. Ltd', margin, footerY);
-  pdf.text('Phone: +91-9540461112', margin, footerY + 5);
-  pdf.text('Registered Office: Hal 109 Chronical Hills,', margin, footerY + 10);
-  pdf.text('Email: info@vigovia.com', pageWidth - margin - 50, footerY);
-  pdf.text('Links Business Park, Karnataka, India', margin, footerY + 15);
-  pdf.text('CIN: U79110KA2024PTC191950', pageWidth - margin - 60, footerY + 5);
+  pdf.setTextColor(0, 0, 0);
 
-  // Add vigovia logo text at footer
-  pdf.setFontSize(16);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setTextColor(66, 135, 245);
-  pdf.text('vigovia', pageWidth - margin - 30, footerY + 12);
-  pdf.setFontSize(6);
-  pdf.text('PLAN.PACK.GO!', pageWidth - margin - 30, footerY + 16);
+  itinerary.flights.forEach((flight, idx) => {
+    pdf.setFillColor(idx % 2 === 0 ? 255 : 245, 245, 255); // alternate rows
+    pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+
+    pdf.text(flight.date, tableX + 5, yPos + 6);
+    pdf.text(`${flight.airline} From ${flight.from} To ${flight.to}`, tableX + 45, yPos + 6);
+
+    yPos += rowHeight;
+  });
+
+  yPos += 10;
+}
+
+// ========== HOTEL BOOKINGS ==========
+if (itinerary.hotels?.length && itinerary.hotels[0].hotelName) {
+  checkNewPage(50);
+  pdf.setFontSize(14);
+  pdf.setFont("Poppins", "bold");
+  pdf.setTextColor(75, 0, 130);
+  pdf.text("Hotel Bookings", margin, yPos);
+  yPos += 10;
+
+  const tableX = margin;
+  const rowHeight = 10;
+  const tableWidth = contentWidth;
+
+  // ----- HEADER -----
+  pdf.setFillColor(179, 157, 219);
+  pdf.setDrawColor(0, 0, 0);
+  pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+  pdf.setFont("Poppins", "bold");
+  pdf.setFontSize(9);
+  pdf.setTextColor(255, 255, 255);
+  pdf.text("City", tableX + 5, yPos + 7);
+  pdf.text("Check In", tableX + 35, yPos + 7);
+  pdf.text("Check Out", tableX + 70, yPos + 7);
+  pdf.text("Nights", tableX + 105, yPos + 7);
+  pdf.text("Hotel Name", tableX + 135, yPos + 7);
+  yPos += rowHeight;
+
+  // ----- ROWS -----
+  pdf.setFont("Poppins", "normal");
+  pdf.setFontSize(8);
+  pdf.setTextColor(0, 0, 0);
+
+  itinerary.hotels.forEach((hotel, idx) => {
+    pdf.setFillColor(idx % 2 === 0 ? 255 : 245, 245, 255);
+    pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+
+    pdf.text(hotel.city, tableX + 5, yPos + 6);
+    pdf.text(hotel.checkIn, tableX + 35, yPos + 6);
+    pdf.text(hotel.checkOut, tableX + 70, yPos + 6);
+    pdf.text(hotel.nights.toString(), tableX + 105, yPos + 6);
+    pdf.text(hotel.hotelName, tableX + 135, yPos + 6);
+
+    yPos += rowHeight;
+  });
+
+  yPos += 10;
+}
+
+// ========== INCLUSION SUMMARY ==========
+if (itinerary.inclusions?.length && itinerary.inclusions[0].category) {
+  checkNewPage(50);
+  pdf.setFontSize(14);
+  pdf.setFont("Poppins", "bold");
+  pdf.setTextColor(75, 0, 130);
+  pdf.text("Inclusion Summary", margin, yPos);
+  yPos += 10;
+
+  const tableX = margin;
+  const rowHeight = 10;
+  const tableWidth = contentWidth;
+
+  // HEADER
+  pdf.setFillColor(179, 157, 219);
+  pdf.setDrawColor(0, 0, 0);
+  pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+  pdf.setFont("Poppins", "bold");
+  pdf.setFontSize(9);
+  pdf.setTextColor(255, 255, 255);
+  pdf.text("Category", tableX + 5, yPos + 7);
+  pdf.text("Count", tableX + 45, yPos + 7);
+  pdf.text("Details", tableX + 75, yPos + 7);
+  pdf.text("Status / Comments", tableX + 130, yPos + 7);
+  yPos += rowHeight;
+
+  // ROWS
+  pdf.setFont("Poppins", "normal");
+  pdf.setFontSize(8);
+  pdf.setTextColor(0, 0, 0);
+
+  itinerary.inclusions.forEach((inc, idx) => {
+    pdf.setFillColor(idx % 2 === 0 ? 255 : 245, 245, 255);
+    pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+
+    pdf.text(inc.category, tableX + 5, yPos + 6);
+    pdf.text(inc.count.toString(), tableX + 45, yPos + 6);
+    pdf.text(inc.details, tableX + 75, yPos + 6);
+    pdf.text(inc.status, tableX + 130, yPos + 6);
+
+    yPos += rowHeight;
+  });
+  yPos += 10;
+}
+
+// ========== PAYMENT PLAN ==========
+if (itinerary.totalAmount > 0) {
+  checkNewPage(50);
+  pdf.setFontSize(14);
+  pdf.setFont("Poppins", "bold");
+  pdf.setTextColor(75, 0, 130);
+  pdf.text("Payment Plan", margin, yPos);
+  yPos += 10;
+
+  pdf.setFont("Poppins", "normal");
+  pdf.setTextColor(40, 40, 40);
+  pdf.setFontSize(9);
+  pdf.text(
+    `Total Amount: ₹${itinerary.totalAmount.toLocaleString()} ${
+      itinerary.tcsCollected ? "(TCS Collected)" : "(Inclusive Of GST)"
+    }`,
+    margin,
+    yPos
+  );
+  yPos += 8;
+
+  const tableX = margin;
+  const rowHeight = 10;
+  const tableWidth = contentWidth;
+
+  // HEADER
+  pdf.setFillColor(179, 157, 219);
+  pdf.setDrawColor(0, 0, 0);
+  pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+  pdf.setFont("Poppins", "bold");
+  pdf.setFontSize(9);
+  pdf.setTextColor(255, 255, 255);
+  pdf.text("Installment", tableX + 5, yPos + 7);
+  pdf.text("Amount", tableX + 70, yPos + 7);
+  pdf.text("Due Date", tableX + 120, yPos + 7);
+  yPos += rowHeight;
+
+  // ROWS
+  pdf.setFont("Poppins", "normal");
+  pdf.setFontSize(8);
+  pdf.setTextColor(0, 0, 0);
+
+  itinerary.paymentInstallments.forEach((inst, idx) => {
+    pdf.setFillColor(idx % 2 === 0 ? 255 : 245, 245, 255);
+    pdf.rect(tableX, yPos, tableWidth, rowHeight, "FD");
+
+    pdf.text(inst.name, tableX + 5, yPos + 6);
+    pdf.text(`₹${inst.amount.toLocaleString()}`, tableX + 70, yPos + 6);
+    pdf.text(inst.dueDate, tableX + 120, yPos + 6);
+
+    yPos += rowHeight;
+  });
+}
+
+
+// ===== Footer Function =====
+const logoSrc = '/public/logo.png';
+
+const addFooter = (pdf:any, logoSrc:string) => {
+  const totalPages = pdf.getNumberOfPages();
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const margin = 25;
+
+  for (let i = 1; i <= totalPages; i++) {
+    pdf.setPage(i);
+
+    pdf.setFontSize(8);
+    pdf.setFont("Poppins", "normal");
+    pdf.setTextColor(80, 80, 80);
+
+    const footerY = pageHeight - 30; // overall footer top position
+    const lineGap = 5; // spacing between lines
+
+// ---------- LEFT SIDE TEXT ----------
+    const leftX = margin;
+    pdf.text("Vigovia Tech Pvt. Ltd", leftX, footerY);
+    pdf.text("Registered Office: Hd-109 Cinnabar Hills,", leftX, footerY + lineGap);
+    pdf.text("Links Business Park, Karnataka, India.", leftX, footerY + lineGap * 2);
+
+    // ---------- MIDDLE TEXT ----------
+    const middleX = 100; // Adjust this value to position the middle block
+    pdf.text("Phone: +91-9504061112", middleX, footerY);
+    pdf.text("Email ID: Utkarsh@Vigovia.Com", middleX, footerY + lineGap);
+    pdf.text("CIN: U79110KA2024PTC191890", middleX, footerY + lineGap * 2);
+
+    // ---------- LOGO ON THE RIGHT ----------
+    const logoWidth = 32;
+    const logoHeight = 13;
+    const logoX = pageWidth - margin - logoWidth;
+    const logoY = footerY; // Adjusts vertical position of the logo
+    pdf.addImage(logoSrc, "JPEG", logoX, logoY, logoWidth, logoHeight);
+
+    // ---------- Optional divider line ----------
+    pdf.setDrawColor(230, 230, 230);
+    pdf.setLineWidth(0.3);
+    pdf.line(margin, footerY - 5, pageWidth - margin, footerY - 5);
+  }
+};
+
+addFooter(pdf, logoSrc);
+
 
   // Save the PDF
-  const fileName = `${itinerary.tripTitle.replace(/\s+/g, '_')}_Itinerary.pdf`;
+  const fileName = `${itinerary.tripTitle.replace(/\s+/g, "_")}_Itinerary.pdf`;
   pdf.save(fileName);
 }

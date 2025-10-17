@@ -61,11 +61,20 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || '5000', 10);
-  server.listen({
-    port,
-    host: "0.0.0.0",
-    reusePort: true,
-  }, () => {
+
+  // On Windows the `reusePort` option (and sometimes binding to 0.0.0.0
+  // with certain flags) can be unsupported and throw ENOTSUP. Use
+  // conservative listen options on win32 to avoid that.
+  const listenOptions: any = { port };
+  if (process.platform === "win32") {
+    // bind to loopback on Windows and avoid reusePort
+    listenOptions.host = "127.0.0.1";
+  } else {
+    listenOptions.host = "0.0.0.0";
+    listenOptions.reusePort = true;
+  }
+
+  server.listen(listenOptions, () => {
     log(`serving on port ${port}`);
   });
 })();

@@ -255,13 +255,8 @@ export default function ItineraryBuilder() {
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 w-full border-b bg-card shadow-sm">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-serif font-bold bg-gradient-to-r from-[hsl(210,100%,50%)] to-[hsl(270,80%,60%)] bg-clip-text text-transparent">
-              vigovia
-            </h1>
-            <p className="text-xs text-muted-foreground">PLAN.PACK.GO!</p>
-          </div>
+        <div className="flex items-center justify-between px-6 py-4 w-full">
+          <div><img src="/logo.png" alt="Logo" className="h-16 w-auto" /></div>
           <Button data-testid="button-generate-pdf" onClick={handleGeneratePDF}>
             <FileDown className="w-4 h-4 mr-2" />
             Generate PDF
